@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 
-from cheap_travel_finder.registry import ScraperRegistry
 from cheap_travel_finder.scrapers.avianca import AviancaScraper
 from cheap_travel_finder.scrapers.copa import CopaScraper
 
@@ -21,6 +20,8 @@ def get_default_registry() -> ScraperRegistry:
     Returns:
         A :class:`ScraperRegistry` with Avianca and Copa Airlines scrapers registered.
     """
+    from cheap_travel_finder.registry import ScraperRegistry
+
     registry = ScraperRegistry()
     registry.register(AviancaScraper)
     registry.register(CopaScraper)
