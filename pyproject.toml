@@ -1,0 +1,24 @@
+[project]
+name = "cheap-travel-finder"
+version = "0.1.0"
+description = "Automated flight price tracker that scrapes airline websites daily, stores historical data, and generates trend reports."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+markers = [
+    "property: Property-based tests (Hypothesis)",
+    "integration: Integration tests",
+    "smoke: Smoke tests",
+]
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
