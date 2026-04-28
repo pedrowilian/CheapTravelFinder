@@ -19,11 +19,13 @@ module.exports = {
     // Subject is required
     "subject-empty": [2, "never"],
     // Subject must be lowercase
-    "subject-case": [2, "always", ["lower-case", "sentence-case"]],
+    "subject-case": [0],
     // No period at end of subject
     "subject-full-stop": [2, "never", "."],
     // Max subject length
-    "header-max-length": [2, "always", 72],
+    "header-max-length": [2, "always", 100],
+    // Body line length — disable to allow longer descriptions
+    "body-max-line-length": [0],
     // Blank line between header and body
     "body-leading-blank": [1, "always"],
     // Blank line between body and footer

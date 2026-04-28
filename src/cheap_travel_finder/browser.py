@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from types import TracebackType
+from typing import Any
 
 from playwright.async_api import Browser, BrowserContext, async_playwright
 
@@ -31,7 +32,7 @@ class BrowserPool:
 
     def __init__(self, env: EnvConfig | None = None) -> None:
         self._env = env
-        self._playwright_ctx: object | None = None
+        self._playwright_ctx: Any = None
         self._browser: Browser | None = None
         self._context: BrowserContext | None = None
 
@@ -40,9 +41,9 @@ class BrowserPool:
         logger.info("Launching headless Chromium browser")
 
         self._playwright_ctx = async_playwright()
-        playwright = await self._playwright_ctx.__aenter__()  # type: ignore[union-attr]
+        playwright = await self._playwright_ctx.__aenter__()
 
-        launch_kwargs: dict[str, object] = {"headless": True}
+        launch_kwargs: dict[str, Any] = {"headless": True}
 
         # Apply proxy configuration if provided
         proxy_url = self._env.proxy_url if self._env else None
@@ -50,7 +51,7 @@ class BrowserPool:
             launch_kwargs["proxy"] = {"server": proxy_url}
             logger.info("Using proxy: %s", proxy_url)
 
-        self._browser = await playwright.chromium.launch(**launch_kwargs)  # type: ignore[arg-type]
+        self._browser = await playwright.chromium.launch(**launch_kwargs)
 
         # Create a browser context with reasonable defaults
         self._context = await self._browser.new_context(
@@ -85,7 +86,7 @@ class BrowserPool:
             self._browser = None
 
         if self._playwright_ctx:
-            await self._playwright_ctx.__aexit__(exc_type, exc_val, exc_tb)  # type: ignore[union-attr]
+            await self._playwright_ctx.__aexit__(exc_type, exc_val, exc_tb)
             self._playwright_ctx = None
 
         logger.info("Browser pool shut down")
