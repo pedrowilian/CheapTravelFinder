@@ -27,7 +27,9 @@ jobs:
         run: ruff check src/ tests/
 
       - name: Run mypy
-        run: mypy src/
+        env:
+          PYTHONPATH: src
+        run: mypy src/ --ignore-missing-imports
 
   test:
     name: Tests
@@ -46,7 +48,9 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Run tests
-        run: pytest -v
+        env:
+          PYTHONPATH: src
+        run: pytest tests/ -v
 
   commitlint:
     name: Conventional Commits

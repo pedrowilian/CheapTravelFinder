@@ -16,7 +16,6 @@ from cheap_travel_finder.scheduler import ScrapingScheduler
 from cheap_travel_finder.scrapers.base import BaseScraper
 from cheap_travel_finder.store import PriceStore
 
-
 # ---------------------------------------------------------------------------
 # Helper scrapers for testing
 # ---------------------------------------------------------------------------

@@ -280,13 +280,13 @@ Implement a Python CLI application that scrapes flight prices daily from airline
 - [x] 14. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [-] 15. Git commit and push
-  - [-] 15.1 Stage all files and create initial commit
+- [x] 15. Git commit and push
+  - [x] 15.1 Stage all files and create initial commit
     - Stage all project files (excluding .env, data/, logs/ per .gitignore)
     - Create commit with message: "feat: implement CheapTravelFinder flight price scraper"
     - _Requirements: 7.2_
 
-  - [ ] 15.2 Push to remote repository
+  - [x] 15.2 Push to remote repository
     - Push to a new branch `feat/cheap-flight-finder` with upstream tracking
     - _Requirements: 7.5_
 

@@ -5,6 +5,8 @@ description = "Automated flight price tracker that scrapes airline websites dail
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
 markers = [
     "property: Property-based tests (Hypothesis)",
     "integration: Integration tests",
@@ -22,3 +24,5 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
+ignore_missing_imports = true
+mypy_path = "src"

@@ -1,7 +1,7 @@
 """Unit tests for data models."""
 
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from cheap_travel_finder.models import PriceRecord, RouteSummary, ScraperError
@@ -18,7 +18,7 @@ def _make_price_record(**overrides: object) -> PriceRecord:
         "return_date": date(2025, 8, 4),
         "price": Decimal("450.00"),
         "currency": "USD",
-        "scraped_at": datetime(2025, 6, 15, 8, 0, 0, tzinfo=timezone.utc),
+        "scraped_at": datetime(2025, 6, 15, 8, 0, 0, tzinfo=UTC),
     }
     defaults.update(overrides)
     return PriceRecord.model_validate(defaults)
@@ -37,11 +37,11 @@ class TestPriceRecord:
         assert record.return_date == date(2025, 8, 4)
         assert record.price == Decimal("450.00")
         assert record.currency == "USD"
-        assert record.scraped_at == datetime(2025, 6, 15, 8, 0, 0, tzinfo=timezone.utc)
+        assert record.scraped_at == datetime(2025, 6, 15, 8, 0, 0, tzinfo=UTC)
 
     def test_scraped_at_naive_datetime_gets_utc(self) -> None:
         record = _make_price_record(scraped_at=datetime(2025, 6, 15, 8, 0, 0))
-        assert record.scraped_at.tzinfo == timezone.utc
+        assert record.scraped_at.tzinfo == UTC
 
     def test_to_csv_row_with_known_values(self) -> None:
         record = _make_price_record()
@@ -125,8 +125,8 @@ class TestRouteSummary:
             currency="USD",
             direction="falling",
             record_count=10,
-            first_seen=datetime(2025, 6, 1, 8, 0, 0, tzinfo=timezone.utc),
-            last_seen=datetime(2025, 6, 15, 8, 0, 0, tzinfo=timezone.utc),
+            first_seen=datetime(2025, 6, 1, 8, 0, 0, tzinfo=UTC),
+            last_seen=datetime(2025, 6, 15, 8, 0, 0, tzinfo=UTC),
         )
         assert summary.min_price == Decimal("400.00")
         assert summary.max_price == Decimal("600.00")

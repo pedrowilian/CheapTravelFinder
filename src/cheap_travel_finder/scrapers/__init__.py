@@ -7,9 +7,13 @@ airline scrapers (Avianca, Copa Airlines) registered and ready to use.
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from cheap_travel_finder.scrapers.avianca import AviancaScraper
 from cheap_travel_finder.scrapers.copa import CopaScraper
+
+if TYPE_CHECKING:
+    from cheap_travel_finder.registry import ScraperRegistry
 
 logger = logging.getLogger(__name__)
 

@@ -6,11 +6,10 @@ to avoid network calls.
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-
-import os
 
 import pytest
 from click.testing import CliRunner
@@ -21,7 +20,6 @@ from cheap_travel_finder.registry import ScraperRegistry
 from cheap_travel_finder.reporter import TrendReporter
 from cheap_travel_finder.scrapers.base import BaseScraper
 from cheap_travel_finder.store import PriceStore
-
 
 # ---------------------------------------------------------------------------
 # Mock scrapers for integration tests
