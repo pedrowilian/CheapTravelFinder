@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Lint on Save",
+  "description": "Runs ruff check on Python files when they are saved, providing instant lint feedback",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "**/*.py"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "python -m ruff check src/ tests/"
+  }
+}
