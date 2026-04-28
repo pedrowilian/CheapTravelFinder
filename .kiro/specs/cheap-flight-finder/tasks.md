@@ -246,42 +246,42 @@ Implement a Python CLI application that scrapes flight prices daily from airline
     - Test `scrape-now` invokes a scraping cycle (with mocked scrapers)
     - _Requirements: 1.1, 6.1_
 
-- [ ] 12. Checkpoint - Verify full implementation
+- [x] 12. Checkpoint - Verify full implementation
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Integration, hooks, and final polish
-  - [ ] 13.1 Create `tests/conftest.py` with shared fixtures
+- [x] 13. Integration, hooks, and final polish
+  - [x] 13.1 Create `tests/conftest.py` with shared fixtures
     - Create fixtures for: tmp data directory, sample PriceRecords, sample RouteConfig, mock scraper classes, PriceStore with tmp_path, pre-populated store for reporter tests
     - _Requirements: 7.1_
 
-  - [ ] 13.2 Write integration tests for end-to-end flow
+  - [x] 13.2 Write integration tests for end-to-end flow
     - Test full flow: load config → create registry → run mock scraping cycle → verify store has records → generate report
     - Test CLI `validate-config` command with real config file
     - _Requirements: 1.1, 1.2, 1.3, 5.1, 6.1_
 
-  - [ ] 13.3 Write smoke tests for project structure
+  - [x] 13.3 Write smoke tests for project structure
     - Test `.env.example` exists and documents all variables
     - Test `requirements.txt` has pinned versions (contains `==`)
     - Test `.gitignore` excludes expected patterns (`.env`, `data/`, `logs/`)
     - Test `README.md` contains required sections (Setup, Usage, Architecture, Adding a Scraper)
     - _Requirements: 4.3, 7.1, 7.2, 7.3_
 
-  - [ ] 13.4 Create Kiro hooks for automated quality checks
+  - [x] 13.4 Create Kiro hooks for automated quality checks
     - Create a hook that runs `ruff check` on Python file edits for instant lint feedback
     - Create a hook that runs `pytest` after task completion to verify nothing is broken
     - _Requirements: 7.1_
 
-  - [ ] 13.5 Run full test suite and fix any issues
+  - [x] 13.5 Run full test suite and fix any issues
     - Execute `pytest -v` and ensure all tests pass
     - Execute `ruff check src/ tests/` and fix any linting issues
     - Execute `mypy src/` and fix any type errors
     - _Requirements: 7.1_
 
-- [ ] 14. Final checkpoint - Ensure all tests pass
+- [x] 14. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 15. Git commit and push
-  - [ ] 15.1 Stage all files and create initial commit
+- [-] 15. Git commit and push
+  - [-] 15.1 Stage all files and create initial commit
     - Stage all project files (excluding .env, data/, logs/ per .gitignore)
     - Create commit with message: "feat: implement CheapTravelFinder flight price scraper"
     - _Requirements: 7.2_

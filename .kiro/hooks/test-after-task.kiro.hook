@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Test After Task",
+  "description": "Runs the test suite after a spec task is completed to verify nothing is broken",
+  "version": "1",
+  "when": {
+    "type": "postTaskExecution"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "python -m pytest -x -q"
+  }
+}
