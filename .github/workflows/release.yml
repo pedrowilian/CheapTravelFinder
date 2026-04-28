@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run tests before release
+        env:
+          PYTHONPATH: src
+        run: pytest tests/ -v
+
+      - name: Run lint before release
+        run: ruff check src/ tests/
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Verify pyproject.toml version matches tag
+        run: |
+          TOML_VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          TAG_VERSION=${{ steps.version.outputs.VERSION }}
+          if [ "$TOML_VERSION" != "$TAG_VERSION" ]; then
+            echo "ERROR: pyproject.toml version ($TOML_VERSION) does not match tag (v$TAG_VERSION)"
+            exit 1
+          fi
+          echo "Version match confirmed: v$TAG_VERSION"
+
+      - name: Generate changelog from commits
+        id: changelog
+        run: |
+          # Get the previous tag
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          if [ -z "$PREV_TAG" ]; then
+            # First release — get all commits
+            COMMITS=$(git log --pretty=format:"- %s (%h)" --no-merges)
+          else
+            COMMITS=$(git log ${PREV_TAG}..HEAD --pretty=format:"- %s (%h)" --no-merges)
+          fi
+
+          # Write changelog to file for the release body
+          {
+            echo "## What's Changed"
+            echo ""
+            echo "### Features"
+            echo "$COMMITS" | grep -i "^- feat" || echo "- No new features"
+            echo ""
+            echo "### Bug Fixes"
+            echo "$COMMITS" | grep -i "^- fix" || echo "- No bug fixes"
+            echo ""
+            echo "### Other Changes"
+            echo "$COMMITS" | grep -iv "^- feat\|^- fix" || echo "- No other changes"
+            echo ""
+            echo "---"
+            echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREV_TAG:-initial}...v${{ steps.version.outputs.VERSION }}"
+          } > RELEASE_NOTES.md
+
+          cat RELEASE_NOTES.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "v${{ steps.version.outputs.VERSION }}"
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
