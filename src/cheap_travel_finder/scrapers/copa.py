@@ -125,7 +125,7 @@ class CopaScraper(BaseScraper):
         """IATA airline code."""
         return "CM"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
         """Scrape the cheapest price for the given route from Copa Airlines.
 
         Args:
@@ -151,7 +151,7 @@ class CopaScraper(BaseScraper):
         logger.debug("Copa search URL: %s", search_url)
 
         async with BrowserPool() as pool:
-            page: Page = await pool.new_page()  # type: ignore[assignment]
+            page: Page = await pool.new_page()
 
             try:
                 # Navigate to the search results page
@@ -244,4 +244,4 @@ class CopaScraper(BaseScraper):
             record.currency,
             record.price,
         )
-        return record
+        return [record]

@@ -70,20 +70,24 @@ def _parse_flight_price(price_str: str) -> Decimal:
     return price
 
 
-def _parse_stops(stops_str: str) -> int:
-    """Extract an integer stop count from a stops string.
+def _parse_stops(stops: str | int | None) -> int:
+    """Extract an integer stop count from a stops value.
 
-    Handles formats like "Nonstop", "1 stop", "2 stops".
+    Handles formats like "Nonstop", "1 stop", "2 stops", or integer values.
 
     Args:
-        stops_str: The raw stops string from fast-flights.
+        stops: The raw stops value from fast-flights (str, int, or None).
 
     Returns:
         An integer representing the number of stops (0 for nonstop).
     """
-    if not stops_str:
+    if stops is None:
         return 0
-    lower = stops_str.lower().strip()
+    if isinstance(stops, int):
+        return max(stops, 0)
+    if not stops:
+        return 0
+    lower = stops.lower().strip()
     if "nonstop" in lower or "direct" in lower:
         return 0
     match = re.search(r"(\d+)", lower)

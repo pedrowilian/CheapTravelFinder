@@ -84,6 +84,14 @@ class EmailNotifier:
             logger.warning("Email not configured, skipping send")
             return
 
+        sender = self._sender
+        password = self._password
+        recipients = self._recipients
+
+        if sender is None or password is None or not recipients:
+            logger.warning("Email not configured, skipping send")
+            return
+
         if day_over_day is None:
             day_over_day = {}
 
@@ -95,8 +103,8 @@ class EmailNotifier:
 
         msg = MIMEMultipart("alternative")
         msg["Subject"] = subject
-        msg["From"] = self._sender
-        msg["To"] = ", ".join(self._recipients)
+        msg["From"] = sender
+        msg["To"] = ", ".join(recipients)
         msg.attach(MIMEText(html, "html"))
 
         try:
@@ -104,13 +112,13 @@ class EmailNotifier:
                 self.SMTP_HOST, self.SMTP_PORT
             ) as server:
                 server.starttls()
-                server.login(self._sender, self._password)
+                server.login(sender, password)
                 server.sendmail(
-                    self._sender,
-                    self._recipients,
+                    sender,
+                    recipients,
                     msg.as_string(),
                 )
-            logger.info("Email report sent to %s", self._recipients)
+            logger.info("Email report sent to %s", recipients)
         except smtplib.SMTPAuthenticationError as e:
             logger.error("Email authentication failed: %s", e)
         except smtplib.SMTPConnectError as e:

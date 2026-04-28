@@ -16,8 +16,11 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 if TYPE_CHECKING:
-    from cheap_travel_finder.config import AppConfig, EnvConfig
+    from decimal import Decimal
+
+    from cheap_travel_finder.config import AppConfig, EnvConfig, RouteConfig
     from cheap_travel_finder.email_notifier import EmailNotifier
+    from cheap_travel_finder.models import PriceRecord, RouteSummary
     from cheap_travel_finder.registry import ScraperRegistry
     from cheap_travel_finder.store import PriceStore
 
@@ -152,9 +155,9 @@ class ScrapingScheduler:
         from cheap_travel_finder.reporter import TrendReporter
 
         reporter = TrendReporter(self._store)
-        route_summaries = []
-        top_flights: dict[str, list] = {}
-        day_over_day: dict[str, tuple | None] = {}
+        route_summaries: list[tuple[RouteConfig, RouteSummary]] = []
+        top_flights: dict[str, list[PriceRecord]] = {}
+        day_over_day: dict[str, tuple[Decimal, Decimal] | None] = {}
 
         for route in self._config.routes:
             summary = reporter.summary(route)

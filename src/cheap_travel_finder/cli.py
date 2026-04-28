@@ -13,9 +13,14 @@ import logging
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from rich.console import Console
+
+if TYPE_CHECKING:
+    from cheap_travel_finder.config import RouteConfig
+    from cheap_travel_finder.reporter import TrendReporter
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
@@ -270,8 +275,8 @@ def validate_config() -> None:
 
 
 def _display_summary_table(
-    routes: list,
-    reporter: object,
+    routes: list[RouteConfig],
+    reporter: TrendReporter,
 ) -> None:
     """Display a rich summary table for the given routes.
 
@@ -279,10 +284,6 @@ def _display_summary_table(
         routes: List of RouteConfig objects.
         reporter: TrendReporter instance.
     """
-    from cheap_travel_finder.reporter import TrendReporter
-
-    if not isinstance(reporter, TrendReporter):
-        return
 
     table = Table(title="Flight Price Summary", show_header=True, header_style="bold blue")
     table.add_column("Route", style="bold")

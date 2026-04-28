@@ -128,7 +128,7 @@ class AviancaScraper(BaseScraper):
         """IATA airline code."""
         return "AV"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
         """Scrape the cheapest price for the given route from Avianca.
 
         Args:
@@ -154,7 +154,7 @@ class AviancaScraper(BaseScraper):
         logger.debug("Avianca search URL: %s", search_url)
 
         async with BrowserPool() as pool:
-            page: Page = await pool.new_page()  # type: ignore[assignment]
+            page: Page = await pool.new_page()
 
             try:
                 # Navigate to the search results page
@@ -246,4 +246,4 @@ class AviancaScraper(BaseScraper):
             record.currency,
             record.price,
         )
-        return record
+        return [record]
