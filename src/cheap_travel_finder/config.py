@@ -26,6 +26,11 @@ class EnvConfig(BaseSettings):
     data_dir: str = "data"
     log_dir: str = "logs"
 
+    # Email configuration (all optional)
+    gmail_address: str | None = None
+    gmail_app_password: str | None = None
+    email_recipients: list[str] = []
+
     @field_validator("log_level")
     @classmethod
     def validate_log_level(cls, v: str) -> str:
@@ -55,6 +60,16 @@ class EnvConfig(BaseSettings):
             raise ValueError(msg)
         return v
 
+    @field_validator("email_recipients", mode="before")
+    @classmethod
+    def parse_recipients(cls, v: str | list[str] | None) -> list[str]:
+        """Parse comma-separated email recipients string."""
+        if v is None or v == "":
+            return []
+        if isinstance(v, str):
+            return [addr.strip() for addr in v.split(",") if addr.strip()]
+        return v
+
 
 class RouteConfig(BaseModel):
     """A single route to track."""
@@ -64,6 +79,7 @@ class RouteConfig(BaseModel):
     outbound_date: date
     return_date: date
     airlines: list[str]
+    airlines_filter: list[str] | None = None
 
     @field_validator("origin", "destination")
     @classmethod

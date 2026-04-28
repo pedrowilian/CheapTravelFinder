@@ -1,4 +1,11 @@
-"""Copa Airlines scraper module."""
+"""Copa Airlines scraper module.
+
+.. deprecated:: 0.2.0
+    This module is deprecated and will be removed in a future version.
+    V2 uses :class:`GoogleFlightsScraper` (``fast-flights`` library) which
+    returns all airlines — including Copa — in a single Google Flights
+    query without requiring a browser. This file is kept for reference only.
+"""
 
 from __future__ import annotations
 

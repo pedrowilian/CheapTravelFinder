@@ -16,7 +16,7 @@ class BaseScraper(ABC):
     Subclasses must provide concrete implementations for:
     - ``airline_name`` property: human-readable airline name.
     - ``airline_code`` property: short airline identifier (e.g. IATA code).
-    - ``scrape(route)`` async method: scrape the cheapest price for a route.
+    - ``scrape(route)`` async method: scrape prices for a route.
 
     Optional lifecycle hooks ``setup()`` and ``teardown()`` can be overridden
     to acquire and release resources (e.g. browser contexts).
@@ -25,27 +25,27 @@ class BaseScraper(ABC):
     @property
     @abstractmethod
     def airline_name(self) -> str:
-        """Human-readable airline name (e.g., 'Avianca')."""
+        """Human-readable airline name (e.g., 'Google Flights')."""
         ...
 
     @property
     @abstractmethod
     def airline_code(self) -> str:
-        """Short code for the airline (e.g., 'AV')."""
+        """Short code for the airline (e.g., 'GF')."""
         ...
 
     @abstractmethod
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        """Scrape the cheapest price for the given route.
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        """Scrape prices for the given route.
 
         Args:
             route: The route configuration to scrape.
 
         Returns:
-            A PriceRecord with the scraped price data.
+            A list of PriceRecords (one or more).
 
         Raises:
-            ScraperError: If the price cannot be retrieved.
+            ScraperError: If prices cannot be retrieved.
         """
         ...
 

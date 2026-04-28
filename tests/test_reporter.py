@@ -17,7 +17,7 @@ def _make_route() -> RouteConfig:
         destination="SJO",
         outbound_date=date(2025, 7, 24),
         return_date=date(2025, 8, 4),
-        airlines=["AV"],
+        airlines=["GF"],
     )
 
 
@@ -29,8 +29,8 @@ def _make_record(
 ) -> PriceRecord:
     """Create a PriceRecord with the given price and timestamp."""
     return PriceRecord(
-        airline="AV",
-        airline_name="Avianca",
+        airline="GF",
+        airline_name="LATAM",
         origin=origin,
         destination=destination,
         outbound_date=date(2025, 7, 24),
@@ -197,3 +197,74 @@ class TestHistory:
         assert history[0].price == Decimal("400.00")
         assert history[1].price == Decimal("450.00")
         assert history[2].price == Decimal("500.00")
+
+
+class TestDayOverDayChange:
+    """Tests for TrendReporter.day_over_day_change."""
+
+    def test_returns_none_for_empty_store(self, tmp_path: Path) -> None:
+        """day_over_day_change returns None when no records exist."""
+        store = PriceStore(tmp_path / "data")
+        reporter = TrendReporter(store)
+        route = _make_route()
+        assert reporter.day_over_day_change(route) is None
+
+    def test_returns_none_for_single_day(self, tmp_path: Path) -> None:
+        """day_over_day_change returns None with only 1 day of data."""
+        now = datetime(2025, 6, 15, 8, 0, tzinfo=UTC)
+        records = [_make_record(Decimal("450.00"), now)]
+        store = _populated_store(tmp_path, records)
+        reporter = TrendReporter(store)
+        route = _make_route()
+        assert reporter.day_over_day_change(route) is None
+
+    def test_price_decrease(self, tmp_path: Path) -> None:
+        """day_over_day_change computes correct decrease."""
+        now = datetime(2025, 6, 15, 8, 0, tzinfo=UTC)
+        records = [
+            _make_record(Decimal("500.00"), now - timedelta(days=1)),
+            _make_record(Decimal("450.00"), now),
+        ]
+        store = _populated_store(tmp_path, records)
+        reporter = TrendReporter(store)
+        route = _make_route()
+
+        result = reporter.day_over_day_change(route)
+        assert result is not None
+        abs_change, pct_change = result
+        assert abs_change == Decimal("-50.00")
+        assert pct_change == Decimal("-10.0000000000000000000000000000")
+
+    def test_price_increase(self, tmp_path: Path) -> None:
+        """day_over_day_change computes correct increase."""
+        now = datetime(2025, 6, 15, 8, 0, tzinfo=UTC)
+        records = [
+            _make_record(Decimal("400.00"), now - timedelta(days=1)),
+            _make_record(Decimal("480.00"), now),
+        ]
+        store = _populated_store(tmp_path, records)
+        reporter = TrendReporter(store)
+        route = _make_route()
+
+        result = reporter.day_over_day_change(route)
+        assert result is not None
+        abs_change, pct_change = result
+        assert abs_change == Decimal("80.00")
+        assert pct_change == Decimal("20.0000000000000000000000000000")
+
+    def test_same_price_both_days(self, tmp_path: Path) -> None:
+        """day_over_day_change returns zero change when prices are equal."""
+        now = datetime(2025, 6, 15, 8, 0, tzinfo=UTC)
+        records = [
+            _make_record(Decimal("450.00"), now - timedelta(days=1)),
+            _make_record(Decimal("450.00"), now),
+        ]
+        store = _populated_store(tmp_path, records)
+        reporter = TrendReporter(store)
+        route = _make_route()
+
+        result = reporter.day_over_day_change(route)
+        assert result is not None
+        abs_change, pct_change = result
+        assert abs_change == Decimal("0.00")
+        assert pct_change == Decimal("0")

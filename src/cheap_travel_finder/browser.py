@@ -1,4 +1,10 @@
-"""Playwright browser pool management for CheapTravelFinder."""
+"""Playwright browser pool management for CheapTravelFinder.
+
+.. deprecated:: 0.2.0
+    This module is deprecated and will be removed in a future version.
+    V2 uses the ``fast-flights`` library via :class:`GoogleFlightsScraper`
+    which does not require a browser. This file is kept for reference only.
+"""
 
 from __future__ import annotations
 

@@ -26,54 +26,51 @@ from cheap_travel_finder.store import PriceStore
 # ---------------------------------------------------------------------------
 
 
-class _IntegrationAviancaScraper(BaseScraper):
-    """Mock Avianca scraper for integration tests."""
+class _IntegrationGoogleFlightsScraper(BaseScraper):
+    """Mock GoogleFlights scraper for integration tests."""
 
     @property
     def airline_name(self) -> str:
-        return "Avianca"
+        return "Google Flights"
 
     @property
     def airline_code(self) -> str:
-        return "AV"
+        return "GF"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return PriceRecord(
-            airline=self.airline_code,
-            airline_name=self.airline_name,
-            origin=route.origin,
-            destination=route.destination,
-            outbound_date=route.outbound_date,
-            return_date=route.return_date,
-            price=Decimal("450.00"),
-            currency="USD",
-            scraped_at=datetime.now(tz=UTC),
-        )
-
-
-class _IntegrationCopaScraper(BaseScraper):
-    """Mock Copa scraper for integration tests."""
-
-    @property
-    def airline_name(self) -> str:
-        return "Copa Airlines"
-
-    @property
-    def airline_code(self) -> str:
-        return "CM"
-
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return PriceRecord(
-            airline=self.airline_code,
-            airline_name=self.airline_name,
-            origin=route.origin,
-            destination=route.destination,
-            outbound_date=route.outbound_date,
-            return_date=route.return_date,
-            price=Decimal("520.00"),
-            currency="USD",
-            scraped_at=datetime.now(tz=UTC),
-        )
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        now = datetime.now(tz=UTC)
+        return [
+            PriceRecord(
+                airline=self.airline_code,
+                airline_name="LATAM",
+                origin=route.origin,
+                destination=route.destination,
+                outbound_date=route.outbound_date,
+                return_date=route.return_date,
+                price=Decimal("450.00"),
+                currency="USD",
+                scraped_at=now,
+                stops=1,
+                duration="12 hr 30 min",
+                departure_time="6:30 AM",
+                arrival_time="7:00 PM",
+            ),
+            PriceRecord(
+                airline=self.airline_code,
+                airline_name="Avianca",
+                origin=route.origin,
+                destination=route.destination,
+                outbound_date=route.outbound_date,
+                return_date=route.return_date,
+                price=Decimal("520.00"),
+                currency="USD",
+                scraped_at=now,
+                stops=0,
+                duration="8 hr 15 min",
+                departure_time="10:00 AM",
+                arrival_time="6:15 PM",
+            ),
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +85,7 @@ class TestEndToEndScrapingFlow:
     async def test_full_scraping_cycle_stores_records_and_generates_report(
         self, tmp_path: Path
     ) -> None:
-        """Load config, create registry with mock scrapers, run a scraping cycle,
+        """Load config, create registry with mock scraper, run a scraping cycle,
         verify the store has records, and generate a report."""
         # 1. Build config
         route = RouteConfig(
@@ -96,14 +93,13 @@ class TestEndToEndScrapingFlow:
             destination="SJO",
             outbound_date=date(2025, 7, 24),
             return_date=date(2025, 8, 4),
-            airlines=["AV", "CM"],
+            airlines=["GF"],
         )
         config = AppConfig(routes=[route])
 
-        # 2. Create registry with mock scrapers
+        # 2. Create registry with mock GoogleFlights scraper
         registry = ScraperRegistry()
-        registry.register(_IntegrationAviancaScraper)
-        registry.register(_IntegrationCopaScraper)
+        registry.register(_IntegrationGoogleFlightsScraper)
 
         # 3. Create store
         store = PriceStore(tmp_path / "data")
@@ -114,22 +110,24 @@ class TestEndToEndScrapingFlow:
             for scraper in scrapers:
                 await scraper.setup()
                 try:
-                    record = await scraper.scrape(cfg_route)
-                    store.store(record)
+                    records = await scraper.scrape(cfg_route)
+                    for record in records:
+                        store.store(record)
                 finally:
                     await scraper.teardown()
 
-        # 5. Verify store has records
+        # 5. Verify store has records (GoogleFlights returns 2 per route)
         all_records = store.get_all()
         assert len(all_records) == 2
 
-        airlines_found = {r.airline for r in all_records}
-        assert airlines_found == {"AV", "CM"}
+        airline_names = {r.airline_name for r in all_records}
+        assert airline_names == {"LATAM", "Avianca"}
 
         for record in all_records:
             assert record.origin == "GRU"
             assert record.destination == "SJO"
             assert record.price > 0
+            assert record.airline == "GF"
 
         # 6. Generate report
         reporter = TrendReporter(store)
@@ -150,21 +148,20 @@ class TestEndToEndScrapingFlow:
                 destination="SJO",
                 outbound_date=date(2025, 7, 24),
                 return_date=date(2025, 8, 4),
-                airlines=["AV"],
+                airlines=["GF"],
             ),
             RouteConfig(
                 origin="BOG",
                 destination="MIA",
                 outbound_date=date(2025, 9, 1),
                 return_date=date(2025, 9, 15),
-                airlines=["CM"],
+                airlines=["GF"],
             ),
         ]
         config = AppConfig(routes=routes)
 
         registry = ScraperRegistry()
-        registry.register(_IntegrationAviancaScraper)
-        registry.register(_IntegrationCopaScraper)
+        registry.register(_IntegrationGoogleFlightsScraper)
 
         store = PriceStore(tmp_path / "data")
 
@@ -173,13 +170,15 @@ class TestEndToEndScrapingFlow:
             for scraper in scrapers:
                 await scraper.setup()
                 try:
-                    record = await scraper.scrape(cfg_route)
-                    store.store(record)
+                    records = await scraper.scrape(cfg_route)
+                    for record in records:
+                        store.store(record)
                 finally:
                     await scraper.teardown()
 
         all_records = store.get_all()
-        assert len(all_records) == 2
+        # 2 records per route × 2 routes = 4
+        assert len(all_records) == 4
 
         origins = {r.origin for r in all_records}
         assert origins == {"GRU", "BOG"}
@@ -198,7 +197,7 @@ class TestEndToEndScrapingFlow:
             def airline_code(self) -> str:
                 return "FA"
 
-            async def scrape(self, route: RouteConfig) -> PriceRecord:
+            async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
                 msg = "Simulated failure"
                 raise RuntimeError(msg)
 
@@ -207,12 +206,12 @@ class TestEndToEndScrapingFlow:
             destination="SJO",
             outbound_date=date(2025, 7, 24),
             return_date=date(2025, 8, 4),
-            airlines=["AV", "FA"],
+            airlines=["GF", "FA"],
         )
         config = AppConfig(routes=[route])
 
         registry = ScraperRegistry()
-        registry.register(_IntegrationAviancaScraper)
+        registry.register(_IntegrationGoogleFlightsScraper)
         registry.register(_FailingScraper)
 
         store = PriceStore(tmp_path / "data")
@@ -223,16 +222,18 @@ class TestEndToEndScrapingFlow:
                 try:
                     await scraper.setup()
                     try:
-                        record = await scraper.scrape(cfg_route)
-                        store.store(record)
+                        records = await scraper.scrape(cfg_route)
+                        for record in records:
+                            store.store(record)
                     finally:
                         await scraper.teardown()
                 except Exception:
                     pass  # Log and continue, like the real scheduler
 
         all_records = store.get_all()
-        assert len(all_records) == 1
-        assert all_records[0].airline == "AV"
+        # GoogleFlights returns 2 records
+        assert len(all_records) == 2
+        assert all(r.airline == "GF" for r in all_records)
 
 
 @pytest.mark.integration

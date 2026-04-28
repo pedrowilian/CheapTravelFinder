@@ -1,6 +1,6 @@
 [project]
 name = "cheap-travel-finder"
-version = "0.1.0"
+version = "0.2.0"
 description = "Automated flight price tracker that scrapes airline websites daily, stores historical data, and generates trend reports."
 requires-python = ">=3.12"
 

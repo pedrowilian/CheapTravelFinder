@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from cheap_travel_finder.config import RouteConfig
+from cheap_travel_finder.config import EnvConfig, RouteConfig
 from cheap_travel_finder.models import PriceRecord
 from cheap_travel_finder.scrapers.base import BaseScraper
 from cheap_travel_finder.store import PriceStore
@@ -38,7 +38,27 @@ def tmp_data_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture()
 def sample_price_record() -> PriceRecord:
-    """A known PriceRecord instance for deterministic tests."""
+    """A known PriceRecord instance with V2 optional fields populated."""
+    return PriceRecord(
+        airline="GF",
+        airline_name="LATAM",
+        origin="GRU",
+        destination="SJO",
+        outbound_date=date(2025, 7, 24),
+        return_date=date(2025, 8, 4),
+        price=Decimal("450.00"),
+        currency="USD",
+        scraped_at=datetime(2025, 6, 15, 8, 0, 0, tzinfo=UTC),
+        stops=1,
+        duration="12 hr 30 min",
+        departure_time="6:30 AM",
+        arrival_time="7:00 PM",
+    )
+
+
+@pytest.fixture()
+def sample_price_record_legacy() -> PriceRecord:
+    """A PriceRecord without optional fields for backward compatibility testing."""
     return PriceRecord(
         airline="AV",
         airline_name="Avianca",
@@ -60,7 +80,7 @@ def sample_route_config() -> RouteConfig:
         destination="SJO",
         outbound_date=date(2025, 7, 24),
         return_date=date(2025, 8, 4),
-        airlines=["AV", "CM"],
+        airlines=["GF"],
     )
 
 
@@ -69,54 +89,51 @@ def sample_route_config() -> RouteConfig:
 # ---------------------------------------------------------------------------
 
 
-class MockAviancaScraper(BaseScraper):
-    """Mock scraper that returns a canned Avianca PriceRecord."""
+class MockGoogleFlightsScraper(BaseScraper):
+    """Mock scraper that returns canned Google Flights PriceRecords."""
 
     @property
     def airline_name(self) -> str:
-        return "Avianca"
+        return "Google Flights"
 
     @property
     def airline_code(self) -> str:
-        return "AV"
+        return "GF"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return PriceRecord(
-            airline=self.airline_code,
-            airline_name=self.airline_name,
-            origin=route.origin,
-            destination=route.destination,
-            outbound_date=route.outbound_date,
-            return_date=route.return_date,
-            price=Decimal("450.00"),
-            currency="USD",
-            scraped_at=datetime.now(tz=UTC),
-        )
-
-
-class MockCopaScraper(BaseScraper):
-    """Mock scraper that returns a canned Copa PriceRecord."""
-
-    @property
-    def airline_name(self) -> str:
-        return "Copa Airlines"
-
-    @property
-    def airline_code(self) -> str:
-        return "CM"
-
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return PriceRecord(
-            airline=self.airline_code,
-            airline_name=self.airline_name,
-            origin=route.origin,
-            destination=route.destination,
-            outbound_date=route.outbound_date,
-            return_date=route.return_date,
-            price=Decimal("520.00"),
-            currency="USD",
-            scraped_at=datetime.now(tz=UTC),
-        )
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        now = datetime.now(tz=UTC)
+        return [
+            PriceRecord(
+                airline=self.airline_code,
+                airline_name="LATAM",
+                origin=route.origin,
+                destination=route.destination,
+                outbound_date=route.outbound_date,
+                return_date=route.return_date,
+                price=Decimal("450.00"),
+                currency="USD",
+                scraped_at=now,
+                stops=1,
+                duration="12 hr 30 min",
+                departure_time="6:30 AM",
+                arrival_time="7:00 PM",
+            ),
+            PriceRecord(
+                airline=self.airline_code,
+                airline_name="Avianca",
+                origin=route.origin,
+                destination=route.destination,
+                outbound_date=route.outbound_date,
+                return_date=route.return_date,
+                price=Decimal("520.00"),
+                currency="USD",
+                scraped_at=now,
+                stops=0,
+                duration="8 hr 15 min",
+                departure_time="10:00 AM",
+                arrival_time="6:15 PM",
+            ),
+        ]
 
 
 class MockFailingScraper(BaseScraper):
@@ -130,15 +147,46 @@ class MockFailingScraper(BaseScraper):
     def airline_code(self) -> str:
         return "FA"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
         msg = "Simulated scraper failure"
         raise RuntimeError(msg)
 
 
 @pytest.fixture()
 def mock_scraper_class() -> type[BaseScraper]:
-    """A concrete BaseScraper subclass that returns canned data."""
-    return MockAviancaScraper
+    """A concrete BaseScraper subclass that returns canned data (list[PriceRecord])."""
+    return MockGoogleFlightsScraper
+
+
+@pytest.fixture()
+def mock_google_flights_scraper() -> MockGoogleFlightsScraper:
+    """A mock GoogleFlightsScraper instance returning canned data."""
+    return MockGoogleFlightsScraper()
+
+
+# ---------------------------------------------------------------------------
+# Email fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def env_config_with_email() -> EnvConfig:
+    """EnvConfig with email credentials set for testing."""
+    return EnvConfig(
+        log_level="INFO",
+        gmail_address="test@gmail.com",
+        gmail_app_password="fake-app-password",
+        email_recipients=["user1@gmail.com", "user2@gmail.com"],
+    )
+
+
+@pytest.fixture()
+def email_notifier(env_config_with_email: EnvConfig) -> object:
+    """An EmailNotifier with mocked SMTP for testing."""
+    from cheap_travel_finder.email_notifier import EmailNotifier
+
+    notifier = EmailNotifier(env_config_with_email)
+    return notifier
 
 
 # ---------------------------------------------------------------------------
@@ -156,15 +204,16 @@ def price_store(tmp_path: Path) -> PriceStore:
 def populated_store(tmp_path: Path) -> PriceStore:
     """A PriceStore pre-loaded with sample records for reporter tests.
 
-    Contains 5 records over 5 days with varying prices for GRU→SJO.
+    Contains 5 records over 5 days with varying prices for GRU→SJO,
+    including V2 optional fields.
     """
     store = PriceStore(tmp_path / "populated_data")
     base_time = datetime(2025, 6, 15, 8, 0, 0, tzinfo=UTC)
 
     records = [
         PriceRecord(
-            airline="AV",
-            airline_name="Avianca",
+            airline="GF",
+            airline_name="LATAM",
             origin="GRU",
             destination="SJO",
             outbound_date=date(2025, 7, 24),
@@ -172,10 +221,14 @@ def populated_store(tmp_path: Path) -> PriceStore:
             price=Decimal("450.00"),
             currency="USD",
             scraped_at=base_time - timedelta(days=4),
+            stops=1,
+            duration="12 hr 30 min",
+            departure_time="6:30 AM",
+            arrival_time="7:00 PM",
         ),
         PriceRecord(
-            airline="AV",
-            airline_name="Avianca",
+            airline="GF",
+            airline_name="LATAM",
             origin="GRU",
             destination="SJO",
             outbound_date=date(2025, 7, 24),
@@ -183,10 +236,14 @@ def populated_store(tmp_path: Path) -> PriceStore:
             price=Decimal("420.00"),
             currency="USD",
             scraped_at=base_time - timedelta(days=3),
+            stops=0,
+            duration="8 hr 15 min",
+            departure_time="10:00 AM",
+            arrival_time="6:15 PM",
         ),
         PriceRecord(
-            airline="CM",
-            airline_name="Copa Airlines",
+            airline="GF",
+            airline_name="Avianca",
             origin="GRU",
             destination="SJO",
             outbound_date=date(2025, 7, 24),
@@ -194,10 +251,14 @@ def populated_store(tmp_path: Path) -> PriceStore:
             price=Decimal("500.00"),
             currency="USD",
             scraped_at=base_time - timedelta(days=2),
+            stops=1,
+            duration="10 hr 45 min",
+            departure_time="8:00 AM",
+            arrival_time="6:45 PM",
         ),
         PriceRecord(
-            airline="AV",
-            airline_name="Avianca",
+            airline="GF",
+            airline_name="LATAM",
             origin="GRU",
             destination="SJO",
             outbound_date=date(2025, 7, 24),
@@ -205,10 +266,14 @@ def populated_store(tmp_path: Path) -> PriceStore:
             price=Decimal("480.00"),
             currency="USD",
             scraped_at=base_time - timedelta(days=1),
+            stops=0,
+            duration="8 hr 15 min",
+            departure_time="10:00 AM",
+            arrival_time="6:15 PM",
         ),
         PriceRecord(
-            airline="CM",
-            airline_name="Copa Airlines",
+            airline="GF",
+            airline_name="Avianca",
             origin="GRU",
             destination="SJO",
             outbound_date=date(2025, 7, 24),
@@ -216,6 +281,10 @@ def populated_store(tmp_path: Path) -> PriceStore:
             price=Decimal("510.00"),
             currency="USD",
             scraped_at=base_time,
+            stops=1,
+            duration="10 hr 45 min",
+            departure_time="8:00 AM",
+            arrival_time="6:45 PM",
         ),
     ]
 

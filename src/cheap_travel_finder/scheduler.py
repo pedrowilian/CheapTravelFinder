@@ -17,6 +17,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 if TYPE_CHECKING:
     from cheap_travel_finder.config import AppConfig, EnvConfig
+    from cheap_travel_finder.email_notifier import EmailNotifier
     from cheap_travel_finder.registry import ScraperRegistry
     from cheap_travel_finder.store import PriceStore
 
@@ -37,11 +38,13 @@ class ScrapingScheduler:
         env: EnvConfig,
         registry: ScraperRegistry,
         store: PriceStore,
+        email_notifier: EmailNotifier | None = None,
     ) -> None:
         self._config = config
         self._env = env
         self._registry = registry
         self._store = store
+        self._email_notifier = email_notifier
         self._scheduler: BlockingScheduler | None = None
 
         logger.info(
@@ -55,15 +58,16 @@ class ScrapingScheduler:
     # Core scraping cycle
     # ------------------------------------------------------------------
 
-    async def run_scraping_cycle(self) -> None:
+    async def run_scraping_cycle(self, send_email: bool = False) -> None:
         """Execute one full scraping cycle across all routes and scrapers.
 
         For each configured route the scheduler:
         1. Retrieves matching scrapers from the registry.
         2. Calls ``setup()`` → ``scrape(route)`` → ``teardown()`` on each.
-        3. Stores successful :class:`PriceRecord` results.
+        3. Stores successful :class:`PriceRecord` results (iterates list).
         4. Logs failures at ERROR level and continues.
         5. If **all** scrapers across **all** routes fail, logs a summary.
+        6. Optionally sends an email report after completion.
         """
         run_start = datetime.now(tz=UTC)
         logger.info("Scraping cycle started at %s", run_start.isoformat())
@@ -90,15 +94,15 @@ class ScrapingScheduler:
                 try:
                     await scraper.setup()
                     try:
-                        record = await scraper.scrape(route)
-                        self._store.store(record)
+                        records = await scraper.scrape(route)
+                        for record in records:
+                            self._store.store(record)
                         total_successes += 1
                         logger.info(
-                            "Scrape succeeded: airline=%s, route=%s, price=%s %s",
+                            "Scrape succeeded: airline=%s, route=%s, records=%d",
                             airline,
                             route_label,
-                            record.price,
-                            record.currency,
+                            len(records),
                         )
                     finally:
                         await scraper.teardown()
@@ -129,6 +133,43 @@ class ScrapingScheduler:
             total_attempts,
             total_successes,
             total_failures,
+        )
+
+        # Optionally send email report
+        if send_email and self._email_notifier:
+            self._send_email_report()
+
+    # ------------------------------------------------------------------
+    # Email report
+    # ------------------------------------------------------------------
+
+    def _send_email_report(self) -> None:
+        """Gather route summaries and send the email report."""
+        if self._email_notifier is None or not self._email_notifier.is_configured:
+            logger.warning("Email notifier not configured, skipping email report")
+            return
+
+        from cheap_travel_finder.reporter import TrendReporter
+
+        reporter = TrendReporter(self._store)
+        route_summaries = []
+        top_flights: dict[str, list] = {}
+        day_over_day: dict[str, tuple | None] = {}
+
+        for route in self._config.routes:
+            summary = reporter.summary(route)
+            if summary is not None:
+                route_summaries.append((route, summary))
+                route_label = f"{route.origin}->{route.destination}"
+                records = self._store.query(
+                    origin=route.origin, destination=route.destination
+                )
+                sorted_records = sorted(records, key=lambda r: r.price)
+                top_flights[route_label] = sorted_records[:5]
+                day_over_day[route_label] = reporter.day_over_day_change(route)
+
+        self._email_notifier.send_report(
+            route_summaries, top_flights, day_over_day
         )
 
     # ------------------------------------------------------------------

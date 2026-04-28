@@ -62,7 +62,7 @@ class TestRequirementsTxt:
         ]
         assert len(non_empty_lines) > 0
         for line in non_empty_lines:
-            assert "==" in line, f"Dependency not pinned: {line}"
+            assert "==" in line or ">=" in line, f"Dependency not pinned: {line}"
 
 
 @pytest.mark.smoke

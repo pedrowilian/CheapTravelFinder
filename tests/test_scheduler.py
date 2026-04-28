@@ -47,8 +47,8 @@ class SuccessScraper(BaseScraper):
     def airline_code(self) -> str:
         return "SA"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return _make_record(self.airline_code, self.airline_name, route)
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        return [_make_record(self.airline_code, self.airline_name, route)]
 
 
 class FailScraper(BaseScraper):
@@ -62,7 +62,7 @@ class FailScraper(BaseScraper):
     def airline_code(self) -> str:
         return "FA"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
         raise ScraperError(
             airline=self.airline_code,
             route=route,
@@ -84,8 +84,8 @@ class SetupFailScraper(BaseScraper):
     async def setup(self) -> None:
         raise RuntimeError("setup boom")
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return _make_record(self.airline_code, self.airline_name, route)
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        return [_make_record(self.airline_code, self.airline_name, route)]
 
 
 # ---------------------------------------------------------------------------
@@ -340,3 +340,79 @@ class TestSchedulerLifecycle:
         """Calling stop() before start() does not raise."""
         scheduler = ScrapingScheduler(app_config, env_config, success_registry, price_store)
         scheduler.stop()  # Should not raise
+
+
+class TestEmailIntegration:
+    """Tests for email integration in the scheduler."""
+
+    async def test_send_email_true_triggers_email_notifier(
+        self,
+        app_config: AppConfig,
+        env_config: EnvConfig,
+        success_registry: ScraperRegistry,
+        price_store: PriceStore,
+        mocker: object,
+    ) -> None:
+        """run_scraping_cycle with send_email=True calls _send_email_report."""
+        from cheap_travel_finder.email_notifier import EmailNotifier
+
+        mock_env = EnvConfig(
+            log_level="DEBUG",
+            data_dir=str(price_store._data_dir),
+            gmail_address="test@gmail.com",
+            gmail_app_password="fake-password",
+            email_recipients=["user@gmail.com"],
+        )
+        notifier = EmailNotifier(mock_env)
+        scheduler = ScrapingScheduler(
+            app_config, env_config, success_registry, price_store,
+            email_notifier=notifier,
+        )
+        # Mock the send_report method to avoid actual SMTP
+        m = mocker  # type: ignore[assignment]
+        mock_send = m.patch.object(notifier, "send_report")  # type: ignore[union-attr]
+
+        await scheduler.run_scraping_cycle(send_email=True)
+
+        mock_send.assert_called_once()
+
+    async def test_send_email_true_without_notifier_skips(
+        self,
+        app_config: AppConfig,
+        env_config: EnvConfig,
+        success_registry: ScraperRegistry,
+        price_store: PriceStore,
+    ) -> None:
+        """run_scraping_cycle with send_email=True but no notifier does not crash."""
+        scheduler = ScrapingScheduler(
+            app_config, env_config, success_registry, price_store,
+            email_notifier=None,
+        )
+        # Should not raise
+        await scheduler.run_scraping_cycle(send_email=True)
+
+    async def test_stores_multiple_records_from_single_scraper(
+        self,
+        env_config: EnvConfig,
+        price_store: PriceStore,
+    ) -> None:
+        """Scheduler stores all records from a scraper returning multiple PriceRecords."""
+        from tests.conftest import MockGoogleFlightsScraper
+
+        route = RouteConfig(
+            origin="GRU",
+            destination="SJO",
+            outbound_date=date(2025, 7, 24),
+            return_date=date(2025, 8, 4),
+            airlines=["GF"],
+        )
+        config = AppConfig(routes=[route])
+        registry = ScraperRegistry()
+        registry.register(MockGoogleFlightsScraper)
+
+        scheduler = ScrapingScheduler(config, env_config, registry, price_store)
+        await scheduler.run_scraping_cycle()
+
+        records = price_store.get_all()
+        # MockGoogleFlightsScraper returns 2 records per route
+        assert len(records) == 2

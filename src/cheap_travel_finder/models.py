@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class PriceRecord(BaseModel):
-    """A single scraped price data point."""
+    """A single scraped price data point with optional flight details."""
 
     airline: str
     airline_name: str
@@ -25,6 +25,12 @@ class PriceRecord(BaseModel):
     price: Decimal
     currency: str
     scraped_at: datetime
+
+    # Optional fields (backward compatible, default to None)
+    stops: int | None = None
+    duration: str | None = None
+    departure_time: str | None = None
+    arrival_time: str | None = None
 
     @field_validator("scraped_at")
     @classmethod
@@ -56,6 +62,10 @@ class PriceRecord(BaseModel):
             str(self.price),
             self.currency,
             self.scraped_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            str(self.stops) if self.stops is not None else "",
+            self.duration or "",
+            self.departure_time or "",
+            self.arrival_time or "",
         ]
 
     @classmethod
@@ -71,6 +81,10 @@ class PriceRecord(BaseModel):
             "price",
             "currency",
             "scraped_at",
+            "stops",
+            "duration",
+            "departure_time",
+            "arrival_time",
         ]
 
     def to_jsonl(self) -> str:
@@ -80,13 +94,26 @@ class PriceRecord(BaseModel):
         data["return_date"] = self.return_date.isoformat()
         data["price"] = str(self.price)
         data["scraped_at"] = self.scraped_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        # Include optional fields (None values are serialized as null)
+        data["stops"] = self.stops
+        data["duration"] = self.duration
+        data["departure_time"] = self.departure_time
+        data["arrival_time"] = self.arrival_time
         return json.dumps(data, ensure_ascii=False)
 
     @classmethod
     def from_jsonl(cls, line: str) -> PriceRecord:
-        """Deserialize from a JSON string."""
+        """Deserialize from a JSON string.
+
+        Handles backward compatibility: missing optional fields default to None.
+        """
         data = json.loads(line)
         data["price"] = Decimal(data["price"])
+        # Ensure backward compatibility for old-format records
+        data.setdefault("stops", None)
+        data.setdefault("duration", None)
+        data.setdefault("departure_time", None)
+        data.setdefault("arrival_time", None)
         return cls.model_validate(data)
 
 

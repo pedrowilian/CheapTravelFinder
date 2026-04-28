@@ -28,18 +28,20 @@ class _StubAvianca(BaseScraper):
     def airline_code(self) -> str:
         return "AV"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return PriceRecord(
-            airline=self.airline_code,
-            airline_name=self.airline_name,
-            origin=route.origin,
-            destination=route.destination,
-            outbound_date=route.outbound_date,
-            return_date=route.return_date,
-            price=Decimal("100.00"),
-            currency="USD",
-            scraped_at="2025-01-01T00:00:00Z",
-        )
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        return [
+            PriceRecord(
+                airline=self.airline_code,
+                airline_name=self.airline_name,
+                origin=route.origin,
+                destination=route.destination,
+                outbound_date=route.outbound_date,
+                return_date=route.return_date,
+                price=Decimal("100.00"),
+                currency="USD",
+                scraped_at="2025-01-01T00:00:00Z",
+            )
+        ]
 
 
 class _StubCopa(BaseScraper):
@@ -53,18 +55,20 @@ class _StubCopa(BaseScraper):
     def airline_code(self) -> str:
         return "CM"
 
-    async def scrape(self, route: RouteConfig) -> PriceRecord:
-        return PriceRecord(
-            airline=self.airline_code,
-            airline_name=self.airline_name,
-            origin=route.origin,
-            destination=route.destination,
-            outbound_date=route.outbound_date,
-            return_date=route.return_date,
-            price=Decimal("200.00"),
-            currency="USD",
-            scraped_at="2025-01-01T00:00:00Z",
-        )
+    async def scrape(self, route: RouteConfig) -> list[PriceRecord]:
+        return [
+            PriceRecord(
+                airline=self.airline_code,
+                airline_name=self.airline_name,
+                origin=route.origin,
+                destination=route.destination,
+                outbound_date=route.outbound_date,
+                return_date=route.return_date,
+                price=Decimal("200.00"),
+                currency="USD",
+                scraped_at="2025-01-01T00:00:00Z",
+            )
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +192,7 @@ class TestDuplicateRegistration:
             def airline_code(self) -> str:
                 return "AV"
 
-            async def scrape(self, route: RouteConfig) -> PriceRecord:  # pragma: no cover
+            async def scrape(self, route: RouteConfig) -> list[PriceRecord]:  # pragma: no cover
                 raise NotImplementedError
 
         with pytest.raises(ValueError, match="already registered"):
@@ -209,7 +213,7 @@ class TestDuplicateRegistration:
             def airline_code(self) -> str:
                 return "AV"
 
-            async def scrape(self, route: RouteConfig) -> PriceRecord:  # pragma: no cover
+            async def scrape(self, route: RouteConfig) -> list[PriceRecord]:  # pragma: no cover
                 raise NotImplementedError
 
         with pytest.raises(ValueError):
@@ -327,3 +331,23 @@ class TestValidateScraper:
 
         with pytest.raises(TypeError):
             registry.validate_scraper(Plain)  # type: ignore[arg-type]
+
+
+class TestGoogleFlightsRegistration:
+    """Tests for GoogleFlightsScraper registration in the default registry."""
+
+    def test_default_registry_has_google_flights(self) -> None:
+        """The default registry should contain GoogleFlightsScraper."""
+        from cheap_travel_finder.scrapers import get_default_registry
+        from cheap_travel_finder.scrapers.google_flights import GoogleFlightsScraper
+
+        registry = get_default_registry()
+        all_scrapers = registry.get_all_scrapers()
+        assert "GF" in all_scrapers
+        assert all_scrapers["GF"] is GoogleFlightsScraper
+
+    def test_google_flights_scraper_is_base_scraper_subclass(self) -> None:
+        """GoogleFlightsScraper should be a subclass of BaseScraper."""
+        from cheap_travel_finder.scrapers.google_flights import GoogleFlightsScraper
+
+        assert issubclass(GoogleFlightsScraper, BaseScraper)

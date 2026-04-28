@@ -8,7 +8,9 @@ on the last 7 days of data.
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 
 from cheap_travel_finder.config import RouteConfig
 from cheap_travel_finder.models import PriceRecord, RouteSummary
@@ -84,6 +86,50 @@ class TrendReporter:
         """
         records = self._store.query(origin=route.origin, destination=route.destination)
         return sorted(records, key=lambda r: r.scraped_at)
+
+    def day_over_day_change(
+        self, route: RouteConfig
+    ) -> tuple[Decimal, Decimal] | None:
+        """Compute day-over-day price change for the cheapest flight.
+
+        Groups records by date (using scraped_at date), finds the cheapest
+        price per day, and computes the change between the two most recent days.
+
+        Args:
+            route: The route configuration to analyze.
+
+        Returns:
+            Tuple of (absolute_change, percentage_change) where absolute_change
+            is today_cheapest - yesterday_cheapest and percentage_change is
+            (today - yesterday) / yesterday * 100. Returns None if fewer than
+            2 days of data exist.
+        """
+        records = self._store.query(origin=route.origin, destination=route.destination)
+        if not records:
+            return None
+
+        # Group records by date and find cheapest per day
+        daily_cheapest: dict[str, Decimal] = {}
+        by_date: defaultdict[str, list[Decimal]] = defaultdict(list)
+        for record in records:
+            day_key = record.scraped_at.strftime("%Y-%m-%d")
+            by_date[day_key].append(record.price)
+
+        for day_key, prices in by_date.items():
+            daily_cheapest[day_key] = min(prices)
+
+        # Need at least 2 distinct days
+        sorted_days = sorted(daily_cheapest.keys())
+        if len(sorted_days) < 2:
+            return None
+
+        yesterday_price = daily_cheapest[sorted_days[-2]]
+        today_price = daily_cheapest[sorted_days[-1]]
+
+        absolute_change = today_price - yesterday_price
+        percentage_change = (absolute_change / yesterday_price) * Decimal("100")
+
+        return (absolute_change, percentage_change)
 
     def compute_direction(self, records: list[PriceRecord]) -> str:
         """Compute price direction from the last 7 days of records.

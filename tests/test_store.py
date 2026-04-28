@@ -11,8 +11,8 @@ from cheap_travel_finder.store import PriceStore
 def _make_price_record(**overrides: object) -> PriceRecord:
     """Create a PriceRecord with sensible defaults, allowing field overrides."""
     defaults: dict[str, object] = {
-        "airline": "AV",
-        "airline_name": "Avianca",
+        "airline": "GF",
+        "airline_name": "LATAM",
         "origin": "GRU",
         "destination": "SJO",
         "outbound_date": date(2025, 7, 24),
@@ -94,6 +94,22 @@ class TestPriceStoreStore:
         assert restored.currency == original.currency
         assert restored.scraped_at == original.scraped_at
 
+    def test_store_round_trip_with_v2_fields(self, tmp_path: Path) -> None:
+        store = PriceStore(tmp_path)
+        original = _make_price_record(
+            stops=1, duration="12 hr 30 min",
+            departure_time="6:30 AM", arrival_time="7:00 PM",
+        )
+        store.store(original)
+
+        records = store.get_all()
+        assert len(records) == 1
+        restored = records[0]
+        assert restored.stops == 1
+        assert restored.duration == "12 hr 30 min"
+        assert restored.departure_time == "6:30 AM"
+        assert restored.arrival_time == "7:00 PM"
+
 
 class TestPriceStoreQuery:
     """Tests for PriceStore.query()."""
@@ -104,12 +120,12 @@ class TestPriceStoreQuery:
 
     def test_filter_by_airline(self, tmp_path: Path) -> None:
         store = PriceStore(tmp_path)
-        store.store(_make_price_record(airline="AV"))
+        store.store(_make_price_record(airline="GF"))
         store.store(_make_price_record(airline="CM", airline_name="Copa Airlines"))
 
-        results = store.query(airline="AV")
+        results = store.query(airline="GF")
         assert len(results) == 1
-        assert results[0].airline == "AV"
+        assert results[0].airline == "GF"
 
     def test_filter_by_origin(self, tmp_path: Path) -> None:
         store = PriceStore(tmp_path)
@@ -150,18 +166,18 @@ class TestPriceStoreQuery:
 
     def test_filter_with_multiple_criteria(self, tmp_path: Path) -> None:
         store = PriceStore(tmp_path)
-        store.store(_make_price_record(airline="AV", origin="GRU"))
+        store.store(_make_price_record(airline="GF", origin="GRU"))
         store.store(_make_price_record(airline="CM", origin="GRU", airline_name="Copa Airlines"))
-        store.store(_make_price_record(airline="AV", origin="BOG"))
+        store.store(_make_price_record(airline="GF", origin="BOG"))
 
-        results = store.query(airline="AV", origin="GRU")
+        results = store.query(airline="GF", origin="GRU")
         assert len(results) == 1
-        assert results[0].airline == "AV"
+        assert results[0].airline == "GF"
         assert results[0].origin == "GRU"
 
     def test_no_filters_returns_all(self, tmp_path: Path) -> None:
         store = PriceStore(tmp_path)
-        store.store(_make_price_record(airline="AV"))
+        store.store(_make_price_record(airline="GF"))
         store.store(_make_price_record(airline="CM", airline_name="Copa Airlines"))
 
         results = store.query()
@@ -177,7 +193,7 @@ class TestPriceStoreGetAll:
 
     def test_returns_all_stored_records(self, tmp_path: Path) -> None:
         store = PriceStore(tmp_path)
-        store.store(_make_price_record(airline="AV"))
+        store.store(_make_price_record(airline="GF"))
         store.store(_make_price_record(airline="CM", airline_name="Copa Airlines"))
 
         records = store.get_all()

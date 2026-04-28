@@ -3,4 +3,5 @@ routes:
     destination: SJO
     outbound_date: "2025-07-24"
     return_date: "2025-08-04"
-    airlines: [AV, CM]
+    airlines: [GF]
+    # airlines_filter: [LATAM, Avianca]  # Optional: filter results by airline name
